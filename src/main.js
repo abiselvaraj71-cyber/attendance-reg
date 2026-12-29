@@ -16,15 +16,25 @@ const icons = {
   chevron: '<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
 };
 
-const students = [
-  { id: 'STU-001', name: 'Aarav Mehta', class: 'X-A', department: 'Science', percent: 96, present: 23, absent: 1, late: 1, color: '#f3b56b' },
-  { id: 'STU-002', name: 'Diya Sharma', class: 'X-A', department: 'Science', percent: 92, present: 22, absent: 2, late: 1, color: '#77bda5' },
-  { id: 'STU-003', name: 'Kabir Singh', class: 'X-B', department: 'Commerce', percent: 88, present: 21, absent: 3, late: 1, color: '#8aa2df' },
-  { id: 'STU-004', name: 'Ananya Patel', class: 'X-A', department: 'Science', percent: 84, present: 20, absent: 2, late: 3, color: '#d18a98' },
-  { id: 'STU-005', name: 'Vihaan Reddy', class: 'X-C', department: 'Arts', percent: 79, present: 19, absent: 4, late: 2, color: '#9a90c5' },
-];
+let students = [];
 
 const app = document.querySelector('#app');
+
+async function api(path, options = {}) {
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options.headers },
+  });
+  const payload = response.status === 204 ? null : await response.json();
+  if (!response.ok) throw new Error(payload?.error || `Request failed (${response.status}).`);
+  return payload;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+}
 
 app.innerHTML = `
   <aside class="sidebar">
@@ -105,16 +115,17 @@ function renderDashboard() {
       </div>
       <div class="table-wrap"><table>
         <thead><tr><th>Student</th><th>Roll No.</th><th>Class</th><th>Department</th><th>Attendance</th><th>Status</th><th></th></tr></thead>
-        <tbody>${students.map((s, i) => studentRow(s, i)).join('')}</tbody>
+        <tbody id="dashboard-students"><tr><td colspan="7">Loading students from database...</td></tr></tbody>
       </table></div>
     </div>
   `;
   bindDashboardEvents();
+  refreshDashboard();
 }
 
 function statCard(label, value, change, type, tone) {
   const icon = type === 'students' ? icons.users : type === 'teacher' ? icons.cap : type === 'attendance' ? icons.calendar : icons.chart;
-  return `<div class="stat-card"><div class="stat-icon ${tone}">${icon}</div><div class="stat-copy"><span>${label}</span><strong>${value}</strong><small class="${tone === 'green' ? 'positive' : ''}">${change}</small></div><div class="mini-chart ${tone}"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
+  return `<div class="stat-card"><div class="stat-icon ${tone}">${icon}</div><div class="stat-copy"><span>${label}</span><strong data-stat="${type}">${value}</strong><small class="${tone === 'green' ? 'positive' : ''}">${change}</small></div><div class="mini-chart ${tone}"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`;
 }
 
 function barSet(day, present, absent, late) {
@@ -123,7 +134,8 @@ function barSet(day, present, absent, late) {
 
 function studentRow(s, i) {
   const status = s.percent >= 85 ? 'Good' : 'At risk';
-  return `<tr><td><div class="student-cell"><div class="student-avatar" style="background:${s.color}">${s.name.split(' ').map(n => n[0]).join('')}</div><strong>${s.name}</strong></div></td><td>${s.id}</td><td>${s.class}</td><td>${s.department}</td><td><div class="percent-cell"><div class="progress"><i style="width:${s.percent}%"></i></div><strong>${s.percent}%</strong></div></td><td><span class="status ${status === 'Good' ? 'good' : 'risk'}">${status}</span></td><td><button class="row-menu">${icons.more}</button></td></tr>`;
+  const initials = s.name.split(' ').map(n => n[0]).join('').slice(0, 2);
+  return `<tr><td><div class="student-cell"><div class="student-avatar">${escapeHtml(initials)}</div><strong>${escapeHtml(s.name)}</strong></div></td><td>${escapeHtml(s.id)}</td><td>${escapeHtml(s.class)}</td><td>${escapeHtml(s.department)}</td><td><div class="percent-cell"><div class="progress"><i style="width:${s.percent}%"></i></div><strong>${s.percent}%</strong></div></td><td><span class="status ${status === 'Good' ? 'good' : 'risk'}">${status}</span></td><td><button class="row-menu">${icons.more}</button></td></tr>`;
 }
 
 function renderStudents() {
@@ -131,17 +143,131 @@ function renderStudents() {
     <div class="page-heading"><div><p class="eyebrow">DIRECTORY</p><h1>Students</h1></div><button class="primary-btn" id="add-student">${icons.plus}<span>Add Student</span></button></div>
     <div class="panel directory-panel">
       <div class="directory-tools"><div class="table-search">${icons.search}<input id="student-search" placeholder="Search name, roll number, or class"></div><button class="secondary-btn">All departments ${icons.chevron}</button><button class="secondary-btn">All classes ${icons.chevron}</button></div>
-      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Roll No.</th><th>Class</th><th>Department</th><th>Present</th><th>Absent</th><th>Late</th><th>Attendance</th><th></th></tr></thead><tbody id="student-list">${students.map(s => directoryRow(s)).join('')}</tbody></table></div>
-    </div>`;
-  document.querySelector('#add-student').addEventListener('click', () => showToast('Add student form opened'));
-  document.querySelector('#student-search').addEventListener('input', e => {
-    const q = e.target.value.toLowerCase();
-    document.querySelector('#student-list').innerHTML = students.filter(s => `${s.name} ${s.id} ${s.class}`.toLowerCase().includes(q)).map(directoryRow).join('');
+      <div class="table-wrap"><table><thead><tr><th>Student</th><th>Roll No.</th><th>Class</th><th>Department</th><th>Present</th><th>Absent</th><th>Late</th><th>Attendance</th><th></th></tr></thead><tbody id="student-list"><tr><td colspan="9">Loading students from database...</td></tr></tbody></table></div>
+    </div>
+    <dialog class="student-dialog" id="student-dialog">
+      <form id="student-form">
+        <div class="panel-heading"><h2 id="student-dialog-title">Add student</h2><button type="button" class="dialog-close" aria-label="Close">×</button></div>
+        <label>Roll number<input name="studentId" required maxlength="40"></label>
+        <label>Full name<input name="name" required maxlength="120"></label>
+        <label>Class<input name="className" required maxlength="40"></label>
+        <label>Department<input name="department" required maxlength="80"></label>
+        <button class="primary-btn" type="submit">Save student</button>
+      </form>
+    </dialog>`;
+  const search = document.querySelector('#student-search');
+  document.querySelector('#add-student').addEventListener('click', () => openStudentDialog());
+  document.querySelector('.dialog-close').addEventListener('click', () => document.querySelector('#student-dialog').close());
+  document.querySelector('#student-dialog').addEventListener('click', event => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
   });
+  document.querySelector('#student-form').addEventListener('submit', saveStudent);
+  document.querySelector('#student-list').addEventListener('click', handleStudentAction);
+  search.addEventListener('input', () => loadStudents(search.value));
+  loadStudents();
+}
+
+async function loadStudents(search = '') {
+  const list = document.querySelector('#student-list');
+  if (!list) return;
+  try {
+    const query = search ? `?search=${encodeURIComponent(search)}` : '';
+    students = await api(`/students${query}`);
+    const rows = students.map(directoryRow).join('');
+    list.innerHTML = rows || '<tr><td colspan="9">No students found.</td></tr>';
+    const dashboardList = document.querySelector('#dashboard-students');
+    if (dashboardList) dashboardList.innerHTML = students.slice(0, 5).map(studentRow).join('') || '<tr><td colspan="7">No students in the database yet.</td></tr>';
+  } catch (error) {
+    list.innerHTML = '<tr><td colspan="9">Could not load students. Check the API and database connection.</td></tr>';
+    showToast(error.message);
+  }
+}
+
+function openStudentDialog(student = null) {
+  const dialog = document.querySelector('#student-dialog');
+  const form = document.querySelector('#student-form');
+  form.reset();
+  form.elements.studentId.readOnly = Boolean(student);
+  document.querySelector('#student-dialog-title').textContent = student ? 'Edit student' : 'Add student';
+  if (student) {
+    form.elements.studentId.value = student.id;
+    form.elements.name.value = student.name;
+    form.elements.className.value = student.class;
+    form.elements.department.value = student.department;
+  }
+  dialog.showModal();
+}
+
+async function saveStudent(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const studentId = form.elements.studentId.value.trim();
+  const payload = {
+    studentId,
+    name: form.elements.name.value.trim(),
+    className: form.elements.className.value.trim(),
+    department: form.elements.department.value.trim(),
+  };
+  const existing = students.some(student => student.id === studentId);
+  try {
+    await api(existing ? `/students/${encodeURIComponent(studentId)}` : '/students', {
+      method: existing ? 'PUT' : 'POST',
+      body: JSON.stringify(payload),
+    });
+    document.querySelector('#student-dialog').close();
+    await loadStudents(document.querySelector('#student-search').value);
+    showToast(existing ? 'Student updated.' : 'Student added.');
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function handleStudentAction(event) {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const student = students.find(item => item.id === button.dataset.id);
+  if (!student) return;
+  if (button.dataset.action === 'edit') {
+    openStudentDialog(student);
+    return;
+  }
+  if (!window.confirm(`Delete ${student.name} and their attendance records?`)) return;
+  try {
+    await api(`/students/${encodeURIComponent(student.id)}`, { method: 'DELETE' });
+    await loadStudents(document.querySelector('#student-search').value);
+    showToast('Student deleted.');
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function refreshDashboard() {
+  const dashboardList = document.querySelector('#dashboard-students');
+  if (!dashboardList) return;
+  try {
+    const [allStudents, teachers, attendance] = await Promise.all([
+      api('/students'),
+      api('/teachers'),
+      api(`/attendance?date=${new Date().toISOString().slice(0, 10)}`),
+    ]);
+    students = allStudents;
+    const marked = allStudents.reduce((sum, student) => sum + student.present + student.absent + student.late, 0);
+    const present = allStudents.reduce((sum, student) => sum + student.present + student.late, 0);
+    document.querySelector('[data-stat="students"]').textContent = allStudents.length.toLocaleString();
+    document.querySelector('[data-stat="teacher"]').textContent = teachers.length.toLocaleString();
+    document.querySelector('[data-stat="attendance"]').textContent = `${marked ? Math.round((present / marked) * 100) : 0}%`;
+    document.querySelector('[data-stat="absent"]').textContent = attendance.filter(item => item.status === 'Absent').length.toLocaleString();
+    dashboardList.innerHTML = allStudents.slice(0, 5).map(studentRow).join('') || '<tr><td colspan="7">No students in the database yet.</td></tr>';
+  } catch (error) {
+    dashboardList.innerHTML = '<tr><td colspan="7">Could not load dashboard data. Check the API and database connection.</td></tr>';
+    showToast(error.message);
+  }
 }
 
 function directoryRow(s) {
-  return `<tr><td><div class="student-cell"><div class="student-avatar" style="background:${s.color}">${s.name.split(' ').map(n => n[0]).join('')}</div><strong>${s.name}</strong></div></td><td>${s.id}</td><td>${s.class}</td><td>${s.department}</td><td>${s.present}</td><td>${s.absent}</td><td>${s.late}</td><td><div class="percent-cell"><div class="progress"><i style="width:${s.percent}%"></i></div><strong>${s.percent}%</strong></div></td><td><button class="row-menu">${icons.more}</button></td></tr>`;
+  const initials = s.name.split(' ').map(n => n[0]).join('').slice(0, 2);
+  const status = s.percent >= 85 ? 'Good' : 'At risk';
+  return `<tr><td><div class="student-cell"><div class="student-avatar">${escapeHtml(initials)}</div><strong>${escapeHtml(s.name)}</strong></div></td><td>${escapeHtml(s.id)}</td><td>${escapeHtml(s.class)}</td><td>${escapeHtml(s.department)}</td><td>${s.present}</td><td>${s.absent}</td><td>${s.late}</td><td><div class="percent-cell"><div class="progress"><i style="width:${s.percent}%"></i></div><strong>${s.percent}%</strong></div></td><td><button class="row-menu" data-action="edit" data-id="${escapeHtml(s.id)}" aria-label="Edit ${escapeHtml(s.name)}">Edit</button><button class="row-menu" data-action="delete" data-id="${escapeHtml(s.id)}" aria-label="Delete ${escapeHtml(s.name)}">Delete</button></td></tr>`;
 }
 
 function renderGeneric(title, eyebrow, subtitle) {
@@ -166,7 +292,12 @@ function navigate(page) {
 
 document.querySelectorAll('.nav-item[data-page]').forEach(btn => btn.addEventListener('click', () => navigate(btn.dataset.page)));
 document.querySelector('#global-search').addEventListener('input', e => {
-  if (e.target.value && e.target.value.length > 2) navigate('students');
+  if (e.target.value && e.target.value.length > 2) {
+    navigate('students');
+    const search = document.querySelector('#student-search');
+    search.value = e.target.value;
+    search.dispatchEvent(new Event('input'));
+  }
 });
 document.querySelector('#notification-btn').addEventListener('click', () => showToast('You have 3 new notifications'));
 document.querySelector('.mobile-menu').addEventListener('click', () => document.querySelector('.sidebar').classList.toggle('open'));

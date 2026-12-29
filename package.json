@@ -1,12 +1,20 @@
 {
   "name": "attendify",
   "private": true,
+  "type": "module",
   "version": "1.0.0",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "vite build"
+    "dev": "concurrently -k \"node server.js\" \"vite --host 127.0.0.1\"",
+    "build": "vite build",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "mongoose": "^9.14.1"
   },
   "devDependencies": {
+    "concurrently": "^9.1.2",
     "vite": "^7.2.4"
   }
 }

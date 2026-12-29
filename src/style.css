@@ -85,6 +85,15 @@ h1 { margin: 0; font-family: 'Manrope', sans-serif; font-size: 26px; letter-spac
 
 .directory-panel { padding: 18px 22px 10px; }.directory-tools { display:flex; gap:8px;padding-bottom:10px }.table-search { height:40px;width:280px;border:1px solid #e8ebf1;border-radius:7px;display:flex;align-items:center;gap:8px;padding:0 12px;color:#abb0ba }.table-search svg{width:16px}.table-search input{border:0;outline:0;width:100%;font-size:12px}.directory-panel td{height:58px}.directory-panel th:nth-child(1),.directory-panel td:nth-child(1){width:22%}.directory-panel .secondary-btn svg{width:12px}
 .empty-panel { min-height: 430px; display:flex; flex-direction:column;align-items:center;justify-content:center;text-align:center }.empty-icon{width:64px;height:64px;border-radius:16px;background:#edf1ff;color:#617bd4;display:grid;place-items:center;margin-bottom:14px}.empty-icon svg{width:28px;height:28px}.empty-panel h2{font-family:'Manrope';margin:0 0 6px}.empty-panel p{color:#969dab;font-size:12px;margin:0 0 18px}.toast{position:fixed;right:28px;bottom:28px;background:#1f2a40;color:#fff;border-radius:8px;padding:13px 18px;font-size:12px;box-shadow:0 10px 30px rgba(24,35,58,.2);transform:translateY(20px);opacity:0;transition:.25s;z-index:50}.toast.show{transform:translateY(0);opacity:1}
+.student-dialog { width:min(440px, calc(100vw - 32px)); padding:22px; border:1px solid var(--line); border-radius:12px; color:var(--text); box-shadow:0 18px 60px rgba(24,35,58,.2); }
+.student-dialog::backdrop { background:rgba(24,35,58,.35); }
+.student-dialog form { display:flex; flex-direction:column; gap:13px; }
+.student-dialog .panel-heading { align-items:center; margin-bottom:5px; }
+.student-dialog h2 { font-family:'Manrope'; font-size:17px; margin:0; }
+.student-dialog label { display:flex; flex-direction:column; gap:5px; font-size:11px; font-weight:700; color:#697181; }
+.student-dialog input { height:39px; border:1px solid #e8ebf1; border-radius:7px; padding:0 10px; outline-color:#7b90df; }
+.student-dialog .primary-btn { align-self:flex-end; margin-top:5px; }
+.dialog-close { border:0; background:transparent; color:#8991a2; font-size:23px; }
 
 @media (max-width: 1100px) {
   .stats-grid { grid-template-columns: repeat(2,1fr); }
